@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Eslatmalar daftari API",
+    "description": "Loyiha #15 — Eslatmalar daftari. Express 5 + Prisma 6 + SQLite. Note va Tag resurslari uchun CRUD, teg bo'yicha filtr va matn bo'yicha qidirish.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Notes",
+      "item": [
+        {
+          "name": "Ro'yxat (barcha eslatmalar)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/notes" }
+        },
+        {
+          "name": "Ro'yxat — teg bo'yicha filtr",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/notes?tag=ish" }
+        },
+        {
+          "name": "Ro'yxat — matn bo'yicha qidirish",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/notes?search=prisma" }
+        },
+        {
+          "name": "Ro'yxat — teg + qidiruv birga",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/notes?tag=ish&search=dars" }
+        },
+        {
+          "name": "Bitta eslatma",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/notes/1" }
+        },
+        {
+          "name": "Yaratish",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Yangi eslatma\",\n  \"body\": \"Eslatma matni\",\n  \"tags\": [\"ish\", \"shaxsiy\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/notes"
+          }
+        },
+        {
+          "name": "To'liq almashtirish (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"To'liq yangilangan\",\n  \"body\": \"Yangi matn\",\n  \"tags\": [\"o'qish\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/notes/1"
+          }
+        },
+        {
+          "name": "Qisman yangilash (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": [\"ish\", \"o'qish\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/notes/1"
+          }
+        },
+        {
+          "name": "O'chirish",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/notes/1" }
+        }
+      ]
+    },
+    {
+      "name": "Tags",
+      "item": [
+        {
+          "name": "Ro'yxat (eslatmalar soni bilan)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/tags" }
+        },
+        {
+          "name": "Bitta teg",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/tags/1" }
+        },
+        {
+          "name": "Yaratish",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"muhim\"\n}"
+            },
+            "url": "{{baseUrl}}/api/tags"
+          }
+        },
+        {
+          "name": "Yangilash (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"juda-muhim\"\n}"
+            },
+            "url": "{{baseUrl}}/api/tags/1"
+          }
+        },
+        {
+          "name": "O'chirish",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/tags/1" }
+        }
+      ]
+    }
+  ]
+}

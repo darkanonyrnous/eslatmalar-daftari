@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Backend
+backend/prisma/dev.db
+backend/prisma/dev.db-journal
+backend/.env
+
+# Web
+web/dist/
+
+# Mobile / Expo
+mobile/.expo/
+*.log
+
+# OS
+.DS_Store
