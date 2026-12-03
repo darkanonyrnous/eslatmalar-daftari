@@ -20,12 +20,23 @@ import { API_URL } from './config';
 const COLOR = '#4F46E5';
 const Tab = createBottomTabNavigator();
 
+// Token xotirada saqlanadi — har bir so'rovga qo'shib yuboriladi.
+let authToken = null;
+// Token yaroqsiz bo'lsa (401) — App ni chiqish holatiga o'tkazuvchi callback.
+let onUnauthorized = null;
+
 // ---------- API bilan ishlash (fetch) ----------
 async function api(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+
+  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+
+  // Token eskirgan/yaroqsiz — foydalanuvchini chiqaramiz.
+  if (res.status === 401) {
+    if (onUnauthorized) onUnauthorized();
+    throw new Error('Qaytadan kiring');
+  }
   if (res.status === 204) return null;
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Server xatosi');
@@ -275,8 +286,98 @@ function EditModal({ note, onClose, onSave }) {
   );
 }
 
+// ---------- Kirish / Ro'yxatdan o'tish ekrani ----------
+function AuthScreen({ onAuth }) {
+  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const isLogin = mode === 'login';
+
+  async function submit() {
+    setError('');
+    if (!email.trim() || !password) {
+      setError('Email va parolni kiriting');
+      return;
+    }
+    if (!isLogin && !name.trim()) {
+      setError('Ismni kiriting');
+      return;
+    }
+    setLoading(true);
+    try {
+      const path = isLogin ? '/api/auth/login' : '/api/auth/register';
+      const body = isLogin
+        ? { email: email.trim(), password }
+        : { name: name.trim(), email: email.trim(), password };
+      const data = await api(path, { method: 'POST', body: JSON.stringify(body) });
+      await onAuth(data.token, data.user);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.authWrap}>
+      <Text style={styles.authLogo}>📒</Text>
+      <Text style={styles.authAppTitle}>Eslatmalar daftari</Text>
+      <Text style={styles.authSubtitle}>{isLogin ? 'Hisobingizga kiring' : "Yangi hisob yarating"}</Text>
+
+      {error ? <Text style={styles.authError}>{error}</Text> : null}
+
+      {!isLogin && (
+        <>
+          <Text style={styles.label}>Ism</Text>
+          <TextInput style={styles.input} placeholder="Ismingiz" value={name} onChangeText={setName} />
+        </>
+      )}
+
+      <Text style={styles.label}>Email</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="siz@example.com"
+        autoCapitalize="none"
+        keyboardType="email-address"
+        value={email}
+        onChangeText={setEmail}
+      />
+
+      <Text style={styles.label}>Parol</Text>
+      <TextInput
+        style={styles.input}
+        placeholder={isLogin ? '••••••' : 'Kamida 6 ta belgi'}
+        secureTextEntry
+        value={password}
+        onChangeText={setPassword}
+      />
+
+      <Pressable style={styles.button} onPress={submit} disabled={loading}>
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.buttonText}>{isLogin ? 'Kirish' : "Ro'yxatdan o'tish"}</Text>
+        )}
+      </Pressable>
+
+      <Pressable onPress={() => { setMode(isLogin ? 'register' : 'login'); setError(''); }}>
+        <Text style={styles.authSwitch}>
+          {isLogin ? "Hisobingiz yo'qmi? Ro'yxatdan o'ting" : 'Hisobingiz bormi? Kiring'}
+        </Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
 // ---------- Asosiy ilova ----------
 export default function App() {
+  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(null);
+  const [booting, setBooting] = useState(true); // saqlangan tokenni tekshirish
   const [notes, setNotes] = useState([]);
   const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -324,20 +425,64 @@ export default function App() {
     }
   }
 
-  // Ilk ochilishda teglar + oflayn kesh
+  // Chiqish: tokenni o'chiramiz, keshni tozalaymiz (boshqa foydalanuvchi ko'rmasligi uchun).
+  async function logout() {
+    authToken = null;
+    await AsyncStorage.multiRemove(['token', 'notes']);
+    setToken(null);
+    setUser(null);
+    setNotes([]);
+    setTags([]);
+    setActiveTag('');
+    setSearch('');
+  }
+
+  // Kirish/ro'yxatdan o'tish muvaffaqiyatli bo'lganda.
+  async function handleAuth(newToken, newUser) {
+    authToken = newToken;
+    await AsyncStorage.setItem('token', newToken);
+    setUser(newUser);
+    setToken(newToken);
+  }
+
+  // Ilova ochilganda — saqlangan tokenni tekshiramiz (avtomatik kirish).
   useEffect(() => {
+    onUnauthorized = () => { logout(); };
+    (async () => {
+      const saved = await AsyncStorage.getItem('token');
+      if (saved) {
+        authToken = saved;
+        setToken(saved);
+        try {
+          const me = await api('/api/auth/profile');
+          setUser(me);
+        } catch {
+          await logout();
+        }
+      }
+      setBooting(false);
+    })();
+    return () => { onUnauthorized = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Kirgandan so'ng teglar + oflayn kesh
+  useEffect(() => {
+    if (!token) return;
     (async () => {
       const saved = await AsyncStorage.getItem('notes');
       if (saved) setNotes(JSON.parse(saved));
       loadTags();
     })();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
-  // Teg yoki qidiruv o'zgarsa — qayta yuklaymiz
+  // Teg yoki qidiruv o'zgarsa — qayta yuklaymiz (faqat kirgan bo'lsa)
   useEffect(() => {
+    if (!token) return;
     loadNotes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTag, search]);
+  }, [activeTag, search, token]);
 
   // Eslatma qo'shish
   async function addNote(data) {
@@ -390,6 +535,20 @@ export default function App() {
     ]);
   }
 
+  // Yuklanmoqda (saqlangan token tekshirilmoqda)
+  if (booting) {
+    return (
+      <View style={[styles.screen, styles.center, { flex: 1 }]}>
+        <ActivityIndicator color={COLOR} size="large" />
+      </View>
+    );
+  }
+
+  // Kirmagan — login/registr ekrani
+  if (!token) {
+    return <AuthScreen onAuth={handleAuth} />;
+  }
+
   return (
     <NavigationContainer>
       <Tab.Navigator
@@ -400,6 +559,11 @@ export default function App() {
             const icons = { Eslatmalar: 'list', Yangi: 'add-circle', Teglar: 'pricetags' };
             return <Ionicons name={icons[route.name]} size={size} color={color} />;
           },
+          headerRight: () => (
+            <Pressable hitSlop={10} onPress={logout} style={{ marginRight: 16 }}>
+              <Ionicons name="log-out-outline" size={24} color={COLOR} />
+            </Pressable>
+          ),
         })}
       >
         <Tab.Screen name="Eslatmalar">
@@ -513,4 +677,12 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: '#f1f5f9', padding: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
   modalActions: { flexDirection: 'row', gap: 10 },
+
+  // Kirish / ro'yxatdan o'tish
+  authWrap: { flexGrow: 1, justifyContent: 'center', padding: 24, backgroundColor: '#f1f5f9' },
+  authLogo: { fontSize: 48, textAlign: 'center' },
+  authAppTitle: { fontSize: 24, fontWeight: '700', textAlign: 'center', marginTop: 8 },
+  authSubtitle: { color: '#6B7280', textAlign: 'center', marginTop: 4, marginBottom: 20 },
+  authError: { color: '#DC2626', backgroundColor: '#FEE2E2', padding: 10, borderRadius: 8, marginBottom: 12, textAlign: 'center' },
+  authSwitch: { color: COLOR, textAlign: 'center', marginTop: 16, fontWeight: '600' },
 });

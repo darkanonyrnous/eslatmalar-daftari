@@ -205,3 +205,38 @@ body {
   padding: 8px 12px;
   border-radius: 8px;
 }
+
+/* ---------- Kirish / Ro'yxatdan o'tish ---------- */
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.user-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-wrap {
+  max-width: 380px;
+  margin: 40px auto 0;
+}
+
+.auth-form h2 {
+  text-align: center;
+}
+
+.auth-switch {
+  text-align: center;
+  margin: 12px 0 0;
+}
+
+.auth-switch a {
+  color: var(--color);
+  font-weight: 600;
+  text-decoration: none;
+}

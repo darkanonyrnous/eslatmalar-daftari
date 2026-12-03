@@ -9,19 +9,39 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Foydalanuvchi: ro'yxatdan o'tish va kirish uchun.
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String // bcrypt bilan xeshlangan
+  role      String   @default("user")
+  notes     Note[]
+  tags      Tag[]
+  createdAt DateTime @default(now())
+}
+
 // Eslatma: sarlavha va matn bilan saqlanadi, bir nechta teg biriktiriladi.
+// Har bir eslatma bitta foydalanuvchiga tegishli.
 model Note {
   id        Int      @id @default(autoincrement())
   title     String
   body      String   @default("")
-  tags      Tag[]    // ko'p-ko'p bog'lanish: bir eslatmada bir nechta teg
+  tags      Tag[] // ko'p-ko'p bog'lanish: bir eslatmada bir nechta teg
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
-// Teg: qayta ishlatiladigan kategoriya (ish, o'qish, shaxsiy).
+// Teg: foydalanuvchining qayta ishlatiladigan kategoriyasi (ish, o'qish, shaxsiy).
+// Teg nomi har bir foydalanuvchi ichida takrorlanmas.
 model Tag {
-  id    Int    @id @default(autoincrement())
-  name  String @unique
-  notes Note[] // ko'p-ko'p bog'lanish: bir teg ko'p eslatmaga biriktiriladi
+  id     Int    @id @default(autoincrement())
+  name   String
+  notes  Note[] // ko'p-ko'p bog'lanish
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  @@unique([userId, name])
 }
